@@ -1,0 +1,2022 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pay Rules Engine - Koyu Enhanced</title>
+    <!-- Salesforce Lightning Design System 2 (Latest stable version) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/design-system/2.24.5/styles/salesforce-lightning-design-system.min.css">
+
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+        }
+
+        /* Screen management */
+        .app-screen {
+            display: none;
+        }
+
+        .app-screen.active {
+            display: block;
+        }
+
+        /* Custom stat cards */
+        .stat-number {
+            font-size: 3rem;
+            font-weight: 700;
+            color: #0176d3;
+            line-height: 1;
+        }
+
+        /* Calc breakdown */
+        .calc-box {
+            font-family: 'Courier New', monospace;
+            background: #f3f3f2;
+            padding: 1rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+        }
+
+        .calc-total {
+            border-top: 2px solid #032d60;
+            padding-top: 0.5rem;
+            margin-top: 0.5rem;
+            font-weight: bold;
+        }
+
+        /* Success banner */
+        .success-alert {
+            display: none;
+        }
+
+        .success-alert.show {
+            display: block;
+        }
+
+        /* Calendar view styles */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: 150px repeat(30, 35px);
+            gap: 1px;
+            background: #e5e5e5;
+            border: 1px solid #d8dde6;
+            font-size: 0.75rem;
+            min-width: max-content;
+        }
+
+        .calendar-header {
+            background: #032d60;
+            color: white;
+            padding: 0.5rem;
+            text-align: center;
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+
+        .calendar-teacher-cell {
+            background: #f3f3f2;
+            padding: 0.5rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            border-right: 2px solid #d8dde6;
+        }
+
+        .calendar-day-cell {
+            background: white;
+            padding: 0.5rem;
+            text-align: center;
+            min-height: 35px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .calendar-day-cell.weekend {
+            background: #fff5f5;
+        }
+
+        .calendar-day-cell.has-lesson {
+            background: #d8edff;
+            font-weight: bold;
+        }
+
+        .calendar-day-cell .lesson-mark {
+            color: #0176d3;
+            font-size: 1.1rem;
+        }
+
+        /* View toggle button active state */
+        .view-toggle .slds-button.active {
+            background-color: #0176d3;
+            color: white;
+            border-color: #0176d3;
+        }
+
+        /* Location rate table */
+        .location-rate-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .location-rate-table th,
+        .location-rate-table td {
+            padding: 0.5rem;
+            border: 1px solid #d8dde6;
+        }
+
+        .location-rate-table th {
+            background: #f3f3f2;
+            font-weight: bold;
+        }
+
+        .location-rate-table input {
+            width: 100px;
+        }
+
+        /* View toggle buttons */
+        .view-toggle {
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="slds-scope">
+        <!-- App Navigation -->
+        <div class="slds-context-bar">
+            <div class="slds-context-bar__primary">
+                <div class="slds-context-bar__item">
+                    <span class="slds-context-bar__label-action slds-context-bar__app-name">
+                        <span class="slds-truncate">Pay Rules Engine - Koyu Enhanced</span>
+                    </span>
+                </div>
+            </div>
+            <nav class="slds-context-bar__secondary">
+                <ul class="slds-grid">
+                    <li class="slds-context-bar__item slds-is-active">
+                        <a href="#" class="slds-context-bar__label-action" onclick="goTo('dashboard'); return false;">
+                            <span class="slds-truncate">Dashboard</span>
+                        </a>
+                    </li>
+                    <li class="slds-context-bar__item">
+                        <a href="#" class="slds-context-bar__label-action" onclick="goTo('wizard'); return false;">
+                            <span class="slds-truncate">Create Rule</span>
+                        </a>
+                    </li>
+                    <li class="slds-context-bar__item">
+                        <a href="#" class="slds-context-bar__label-action" onclick="goTo('profile'); return false;">
+                            <span class="slds-truncate">Teacher Profiles</span>
+                        </a>
+                    </li>
+                    <li class="slds-context-bar__item">
+                        <a href="#" class="slds-context-bar__label-action" onclick="goTo('timesheets'); return false;">
+                            <span class="slds-truncate">Timesheets</span>
+                        </a>
+                    </li>
+                    <li class="slds-context-bar__item">
+                        <a href="#" class="slds-context-bar__label-action" onclick="goTo('demoFlow'); return false;">
+                            <span class="slds-truncate">🎬 Demo Flow</span>
+                        </a>
+                    </li>
+                </ul>
+            </nav>
+        </div>
+
+        <!-- DASHBOARD -->
+        <div id="dashboard" class="app-screen active">
+            <div class="slds-page-header">
+                <div class="slds-page-header__row">
+                    <div class="slds-page-header__col-title">
+                        <div class="slds-media">
+                            <div class="slds-media__body">
+                                <div class="slds-page-header__name">
+                                    <h1><span class="slds-page-header__title">Dashboard</span></h1>
+                                </div>
+                                <p class="slds-page-header__name-meta">Pay Rules Management • Koyu Enhanced</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="slds-grid slds-gutters slds-m-top_large">
+                <div class="slds-col">
+                    <article class="slds-card">
+                        <div class="slds-card__body slds-card__body_inner">
+                            <div class="slds-text-align_center">
+                                <div class="stat-number" id="activeRulesCount">0</div>
+                                <p class="slds-text-body_regular slds-m-top_small">Active Rules</p>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+                <div class="slds-col">
+                    <article class="slds-card">
+                        <div class="slds-card__body slds-card__body_inner">
+                            <div class="slds-text-align_center">
+                                <div class="stat-number">45</div>
+                                <p class="slds-text-body_regular slds-m-top_small">Teachers</p>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+                <div class="slds-col">
+                    <article class="slds-card">
+                        <div class="slds-card__body slds-card__body_inner">
+                            <div class="slds-text-align_center">
+                                <div class="stat-number">¥8.2M</div>
+                                <p class="slds-text-body_regular slds-m-top_small">Total Payroll (April)</p>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+            </div>
+
+            <!-- Lessons Without Rules Alert -->
+            <article class="slds-card slds-m-top_large" id="uncoveredLessonsCard" style="display: none;">
+                <div class="slds-card__header slds-grid" style="background: #fef6f5;">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title" style="color: #c23934;">
+                                ⚠️ Lessons Without Matching Rules
+                            </h2>
+                            <p class="slds-text-body_small">These lessons don't match any existing pay rule and need attention</p>
+                        </div>
+                    </header>
+                    <div class="slds-no-flex">
+                        <span class="slds-badge slds-badge_inverse" id="uncoveredCount" style="font-size: 1.2rem; padding: 0.5rem 1rem;">0</span>
+                    </div>
+                </div>
+                <div class="slds-card__body">
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_striped">
+                        <thead>
+                            <tr class="slds-line-height_reset">
+                                <th scope="col"><div class="slds-truncate">Course</div></th>
+                                <th scope="col"><div class="slds-truncate">Teaching Method</div></th>
+                                <th scope="col"><div class="slds-truncate">Lesson Type</div></th>
+                                <th scope="col"><div class="slds-truncate">Prefecture</div></th>
+                                <th scope="col"><div class="slds-truncate">Location</div></th>
+                                <th scope="col"><div class="slds-truncate">Skill Level</div></th>
+                                <th scope="col"><div class="slds-truncate">Teacher Type</div></th>
+                                <th scope="col"><div class="slds-truncate">Count</div></th>
+                                <th scope="col"><div class="slds-truncate">Action</div></th>
+                            </tr>
+                        </thead>
+                        <tbody id="uncoveredLessonsBody">
+                            <!-- Uncovered lessons will be loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+
+            <article class="slds-card slds-m-top_large">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">Active Pay Rules</h2>
+                        </div>
+                    </header>
+                    <div class="slds-no-flex">
+                        <button class="slds-button slds-button_brand" onclick="goTo('wizard')">+ New Rule</button>
+                    </div>
+                </div>
+                <div class="slds-card__body">
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered">
+                        <thead>
+                            <tr class="slds-line-height_reset">
+                                <th scope="col"><div class="slds-truncate">Rule ID</div></th>
+                                <th scope="col"><div class="slds-truncate">Name</div></th>
+                                <th scope="col"><div class="slds-truncate">Scope</div></th>
+                                <th scope="col"><div class="slds-truncate">Base Rate</div></th>
+                                <th scope="col"><div class="slds-truncate">Status</div></th>
+                            </tr>
+                        </thead>
+                        <tbody id="rulesTableBody">
+                            <!-- Rules will be dynamically loaded here -->
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+        </div>
+
+        <!-- WIZARD -->
+        <div id="wizard" class="app-screen">
+            <div class="slds-page-header">
+                <div class="slds-page-header__row">
+                    <div class="slds-page-header__col-title">
+                        <div class="slds-media">
+                            <div class="slds-media__body">
+                                <div class="slds-page-header__name">
+                                    <h1><span class="slds-page-header__title">Create Pay Rule</span></h1>
+                                </div>
+                                <p class="slds-page-header__name-meta" id="wizardStepTitle">Step 1 of 6 • Basic Information</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Indicator -->
+            <div class="slds-m-top_medium">
+                <div class="slds-progress">
+                    <ol class="slds-progress__list">
+                        <li class="slds-progress__item slds-is-active" id="step1Progress">
+                            <span class="slds-progress__marker">1</span>
+                        </li>
+                        <li class="slds-progress__item" id="step2Progress">
+                            <span class="slds-progress__marker">2</span>
+                        </li>
+                        <li class="slds-progress__item" id="step3Progress">
+                            <span class="slds-progress__marker">3</span>
+                        </li>
+                        <li class="slds-progress__item" id="step4Progress">
+                            <span class="slds-progress__marker">4</span>
+                        </li>
+                        <li class="slds-progress__item" id="step5Progress">
+                            <span class="slds-progress__marker">5</span>
+                        </li>
+                    </ol>
+                </div>
+            </div>
+
+            <div id="wizardSuccess" class="success-alert slds-m-top_medium">
+                <div class="slds-notify slds-notify_alert slds-theme_alert-texture slds-theme_success" role="alert">
+                    <span class="slds-assistive-text">success</span>
+                    <h2>✓ Pay rule created successfully!</h2>
+                </div>
+            </div>
+
+            <!-- STEP 1: Basic Information -->
+            <article class="slds-card slds-m-top_large wizard-step" id="wizardStep1">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">Step 1: Basic Information</h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-form slds-form_stacked">
+                        <div class="slds-form-element">
+                            <label class="slds-form-element__label" for="ruleName">
+                                <abbr class="slds-required" title="required">* </abbr>Rule Name
+                            </label>
+                            <div class="slds-form-element__control">
+                                <input type="text" id="ruleName" class="slds-input" placeholder="e.g., Junior Math Group Weekday" />
+                            </div>
+                        </div>
+
+                        <div class="slds-grid slds-gutters slds-m-top_medium">
+                            <div class="slds-col">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label" for="effectiveFrom">
+                                        <abbr class="slds-required" title="required">* </abbr>Effective From
+                                    </label>
+                                    <div class="slds-form-element__control">
+                                        <input type="date" id="effectiveFrom" class="slds-input" value="2025-04-01" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="slds-col">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label" for="priority">Priority (1-100)</label>
+                                    <div class="slds-form-element__control">
+                                        <input type="number" id="priority" class="slds-input" value="10" min="1" max="100" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slds-card__footer">
+                    <div class="slds-grid slds-grid_align-spread">
+                        <button class="slds-button slds-button_neutral" onclick="goTo('dashboard')">Cancel</button>
+                        <button class="slds-button slds-button_brand" onclick="nextStep(2)">Next →</button>
+                    </div>
+                </footer>
+            </article>
+
+            <!-- STEP 2: Scope Conditions -->
+            <article class="slds-card slds-m-top_large wizard-step" id="wizardStep2" style="display: none;">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">Step 2: Scope Conditions</h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-form slds-form_stacked">
+                        <div class="slds-grid slds-gutters">
+                            <div class="slds-col">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Teaching Medium</label>
+                                    <div class="slds-form-element__control">
+                                        <div class="slds-select_container">
+                                            <select id="teachingMedium" class="slds-select">
+                                                <option value="">Any</option>
+                                                <option value="Offline">Offline</option>
+                                                <option value="Online">Online</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="slds-col">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Teaching Method</label>
+                                    <div class="slds-form-element__control">
+                                        <div class="slds-select_container">
+                                            <select id="teachingMethod" class="slds-select">
+                                                <option value="">Any</option>
+                                                <option value="Group" selected>Group</option>
+                                                <option value="Individual">Individual</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="slds-grid slds-gutters slds-m-top_medium">
+                            <div class="slds-col">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Prefecture</label>
+                                    <div class="slds-form-element__control">
+                                        <div class="slds-select_container">
+                                            <select id="prefecture" class="slds-select">
+                                                <option value="">Any</option>
+                                                <option value="Tokyo">Tokyo (東京)</option>
+                                                <option value="Kyoto">Kyoto (京都)</option>
+                                                <option value="Osaka">Osaka (大阪)</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="slds-form-element__help">Higher cost of living areas may have higher pay rates</div>
+                                </div>
+                            </div>
+                            <div class="slds-col">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Location</label>
+                                    <div class="slds-form-element__control">
+                                        <div class="slds-select_container">
+                                            <select id="ruleLocation" class="slds-select">
+                                                <option value="">Any</option>
+                                                <option value="Location 1">Location 1</option>
+                                                <option value="Location 2">Location 2</option>
+                                                <option value="Location 3">Location 3</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="slds-grid slds-gutters slds-m-top_medium">
+                            <div class="slds-col">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Lesson Type</label>
+                                    <div class="slds-form-element__control">
+                                        <div class="slds-select_container">
+                                            <select id="lessonType" class="slds-select">
+                                                <option value="">Any</option>
+                                                <option value="Normal_Lesson" selected>Normal Lesson</option>
+                                                <option value="First Time Lesson">First Time Lesson</option>
+                                                <option value="Substitute Lesson">Substitute Lesson</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="slds-col">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Teacher Skill Level</label>
+                                    <div class="slds-form-element__control">
+                                        <div class="slds-select_container">
+                                            <select id="teacherSkillLevel" class="slds-select">
+                                                <option value="">Any</option>
+                                                <option value="Low">Low</option>
+                                                <option value="Medium">Medium</option>
+                                                <option value="High">High</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="slds-grid slds-gutters slds-m-top_medium">
+                            <div class="slds-col">
+                                <div class="slds-form-element">
+                                    <label class="slds-form-element__label">Teacher Type</label>
+                                    <div class="slds-form-element__control">
+                                        <div class="slds-select_container">
+                                            <select id="teacherType" class="slds-select">
+                                                <option value="">Any</option>
+                                                <option value="Main_Teacher">Main Teacher</option>
+                                                <option value="Sub_Teacher">Sub Teacher</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="slds-col">
+                                <!-- Reserved for future parameters -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slds-card__footer">
+                    <div class="slds-grid slds-grid_align-spread">
+                        <button class="slds-button slds-button_neutral" onclick="prevStep(1)">← Back</button>
+                        <button class="slds-button slds-button_brand" onclick="nextStep(3)">Next →</button>
+                    </div>
+                </footer>
+            </article>
+
+            <!-- STEP 3: Base Calculation -->
+            <article class="slds-card slds-m-top_large wizard-step" id="wizardStep3" style="display: none;">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">Step 3: Base Calculation</h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-form slds-form_stacked">
+                        <div class="slds-form-element">
+                            <label class="slds-form-element__label" for="paymentBasis">
+                                <abbr class="slds-required" title="required">* </abbr>Payment Basis
+                            </label>
+                            <div class="slds-form-element__control">
+                                <div class="slds-select_container" style="width: 300px;">
+                                    <select id="paymentBasis" class="slds-select" onchange="updateBaseRateLabel()">
+                                        <option value="hourly">Per Hour</option>
+                                        <option value="lesson">Per Lesson (flat rate)</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="slds-form-element__help">Choose whether to pay by hour worked or flat rate per lesson</div>
+                        </div>
+
+                        <div class="slds-form-element slds-m-top_medium">
+                            <label class="slds-form-element__label" for="baseRate">
+                                <abbr class="slds-required" title="required">* </abbr><span id="baseRateLabel">Base Hourly Rate (¥)</span>
+                            </label>
+                            <div class="slds-form-element__control">
+                                <input type="number" id="baseRate" class="slds-input" value="1800" step="100" style="width: 200px;" />
+                            </div>
+                            <div class="slds-form-element__help" id="baseRateHelp">Amount paid per hour of teaching</div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slds-card__footer">
+                    <div class="slds-grid slds-grid_align-spread">
+                        <button class="slds-button slds-button_neutral" onclick="prevStep(2)">← Back</button>
+                        <button class="slds-button slds-button_brand" onclick="nextStep(4)">Next →</button>
+                    </div>
+                </footer>
+            </article>
+
+            <!-- STEP 4: Multipliers -->
+            <article class="slds-card slds-m-top_large wizard-step" id="wizardStep4" style="display: none;">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">Step 4: Multipliers</h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-form slds-form_stacked">
+                        <div class="slds-form-element">
+                            <label class="slds-form-element__label">Weekend Multiplier</label>
+                            <div class="slds-grid slds-gutters">
+                                <div class="slds-col" style="max-width: 150px;">
+                                    <input type="number" class="slds-input" value="1.16" step="0.01" />
+                                </div>
+                                <div class="slds-col">
+                                    <span class="slds-text-body_small slds-text-color_weak">Applied on Saturdays and Sundays</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="slds-form-element slds-m-top_medium">
+                            <label class="slds-form-element__label">Evening Multiplier</label>
+                            <div class="slds-grid slds-gutters">
+                                <div class="slds-col" style="max-width: 150px;">
+                                    <input type="number" class="slds-input" value="1.05" step="0.01" />
+                                </div>
+                                <div class="slds-col">
+                                    <span class="slds-text-body_small slds-text-color_weak">After 6 PM</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <footer class="slds-card__footer">
+                    <div class="slds-grid slds-grid_align-spread">
+                        <button class="slds-button slds-button_neutral" onclick="prevStep(3)">← Back</button>
+                        <button class="slds-button slds-button_brand" onclick="nextStep(5)">Next: Review →</button>
+                    </div>
+                </footer>
+            </article>
+
+            <!-- STEP 5: Review & Activate -->
+            <article class="slds-card slds-m-top_large wizard-step" id="wizardStep5" style="display: none;">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">Step 5: Review & Activate</h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-box">
+                        <dl class="slds-dl_horizontal">
+                            <dt class="slds-dl_horizontal__label">Rule Name:</dt>
+                            <dd class="slds-dl_horizontal__detail">Junior Math Group Weekday</dd>
+
+                            <dt class="slds-dl_horizontal__label">Scope:</dt>
+                            <dd class="slds-dl_horizontal__detail">Group lessons, Normal lessons</dd>
+
+                            <dt class="slds-dl_horizontal__label">Base Rate:</dt>
+                            <dd class="slds-dl_horizontal__detail">¥1,800/hour</dd>
+
+                            <dt class="slds-dl_horizontal__label">Multipliers:</dt>
+                            <dd class="slds-dl_horizontal__detail">Weekend: ×1.16, Evening: ×1.05</dd>
+                        </dl>
+                    </div>
+                </div>
+                <footer class="slds-card__footer">
+                    <div class="slds-grid slds-grid_align-spread">
+                        <button class="slds-button slds-button_neutral" onclick="prevStep(4)">← Back</button>
+                        <button class="slds-button slds-button_success" onclick="activateWizard()">✓ Activate Rule</button>
+                    </div>
+                </footer>
+            </article>
+        </div>
+
+        <!-- TEACHER PROFILE (Enhanced with Koyu Features) -->
+        <div id="profile" class="app-screen">
+            <div class="slds-page-header">
+                <div class="slds-page-header__row">
+                    <div class="slds-page-header__col-title">
+                        <div class="slds-media">
+                            <div class="slds-media__body">
+                                <div class="slds-page-header__name">
+                                    <h1><span class="slds-page-header__title">Teacher Pay Profile</span></h1>
+                                </div>
+                                <p class="slds-page-header__name-meta">Assign pay rules to teachers</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Select Teacher -->
+            <article class="slds-card slds-m-top_large">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">Select Teacher</h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-form-element">
+                        <label class="slds-form-element__label" for="teacherSelect">
+                            <abbr class="slds-required" title="required">* </abbr>Teacher
+                        </label>
+                        <div class="slds-form-element__control">
+                            <div class="slds-select_container">
+                                <select id="teacherSelect" class="slds-select" onchange="loadTeacherProfile()">
+                                    <option value="">-- Select Teacher --</option>
+                                    <option value="T001">田中健二 (Tanaka Kenji) - T001</option>
+                                    <option value="T002">佐藤美咲 (Sato Misaki) - T002</option>
+                                    <option value="T003">鈴木太郎 (Suzuki Taro) - T003</option>
+                                    <option value="T004">高橋花子 (Takahashi Hanako) - T004</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Pay Rules with Custom Rates -->
+            <article class="slds-card slds-m-top_large" id="payRulesCard" style="display: none;">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">Pay Rules & Custom Rates</h2>
+                            <p class="slds-text-body_small">Set custom base rates for this teacher (leave empty to use system rate)</p>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-box slds-theme_info slds-m-bottom_medium">
+                        <p class="slds-text-body_small">
+                            <strong>How it works:</strong> Each rule shows its system base rate. Enter a custom rate in the "Teacher's Rate" column to override the system rate for this teacher. Leave blank to use the system rate.
+                        </p>
+                    </div>
+
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered">
+                        <thead>
+                            <tr class="slds-line-height_reset" style="background: #f3f3f2;">
+                                <th scope="col" style="width: 8%;"><div class="slds-truncate">Rule ID</div></th>
+                                <th scope="col" style="width: 22%;"><div class="slds-truncate">Rule Name</div></th>
+                                <th scope="col" style="width: 15%;"><div class="slds-truncate">Scope</div></th>
+                                <th scope="col" style="width: 10%;"><div class="slds-truncate">Method</div></th>
+                                <th scope="col" style="width: 10%;"><div class="slds-truncate">Prefecture</div></th>
+                                <th scope="col" style="width: 12%;" class="slds-text-align_center">
+                                    <div class="slds-truncate">
+                                        <span class="slds-badge">System Rate</span>
+                                    </div>
+                                </th>
+                                <th scope="col" style="width: 18%;" class="slds-text-align_center">
+                                    <div class="slds-truncate">
+                                        <span class="slds-badge slds-badge_lightest">Teacher's Rate</span>
+                                    </div>
+                                </th>
+                                <th scope="col" style="width: 5%;"><div class="slds-truncate">Status</div></th>
+                            </tr>
+                        </thead>
+                        <tbody id="rulesTableForTeacher">
+                            <!-- Rules will be loaded dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+                <footer class="slds-card__footer">
+                    <div class="slds-grid slds-grid_align-spread">
+                        <button class="slds-button slds-button_neutral" onclick="goTo('dashboard')">Cancel</button>
+                        <button class="slds-button slds-button_success" onclick="saveTeacherProfile()">Save All Custom Rates</button>
+                    </div>
+                </footer>
+            </article>
+        </div>
+
+        <!-- TIMESHEETS (With Calendar View - Koyu Feature) -->
+        <div id="timesheets" class="app-screen">
+            <div class="slds-page-header">
+                <div class="slds-page-header__row">
+                    <div class="slds-page-header__col-title">
+                        <div class="slds-media">
+                            <div class="slds-media__body">
+                                <div class="slds-page-header__name">
+                                    <h1><span class="slds-page-header__title">Timesheets</span></h1>
+                                </div>
+                                <p class="slds-page-header__name-meta">April 2025</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- View Toggle -->
+            <div class="view-toggle slds-m-top_large">
+                <div class="slds-button-group" role="group">
+                    <button class="slds-button slds-button_neutral" id="tableViewBtn" onclick="toggleView('table')">📋 Table View</button>
+                    <button class="slds-button slds-button_neutral active" id="calendarViewBtn" onclick="toggleView('calendar')">📅 Calendar View (Koyu)</button>
+                </div>
+            </div>
+
+            <!-- Table View -->
+            <article class="slds-card slds-m-top_medium" id="tableView" style="display: none;">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">田中健二 Tanaka Kenji (T-045)</h2>
+                            <p class="slds-text-body_small">Total: ¥107,450 • 32 lessons</p>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body">
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_col-bordered">
+                        <thead>
+                            <tr>
+                                <th scope="col"><div class="slds-truncate">Date</div></th>
+                                <th scope="col"><div class="slds-truncate">Course</div></th>
+                                <th scope="col"><div class="slds-truncate">Location</div></th>
+                                <th scope="col"><div class="slds-truncate">Hours</div></th>
+                                <th scope="col"><div class="slds-truncate">Base Pay</div></th>
+                                <th scope="col"><div class="slds-truncate">Transport</div></th>
+                                <th scope="col"><div class="slds-truncate">Total</div></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row"><div class="slds-truncate">Apr 5 (Sat)</div></th>
+                                <td><div class="slds-truncate">中１数学</div></td>
+                                <td><div class="slds-truncate">花 (Hana)</div></td>
+                                <td><div class="slds-truncate">1.5</div></td>
+                                <td><div class="slds-truncate">¥2,610</div></td>
+                                <td><div class="slds-truncate">¥1,000</div></td>
+                                <td><div class="slds-truncate"><strong>¥3,610</strong></div></td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><div class="slds-truncate">Apr 7 (Mon)</div></th>
+                                <td><div class="slds-truncate">中１数学</div></td>
+                                <td><div class="slds-truncate">Main Office</div></td>
+                                <td><div class="slds-truncate">1.5</div></td>
+                                <td><div class="slds-truncate">¥2,970</div></td>
+                                <td><div class="slds-truncate">¥800</div></td>
+                                <td><div class="slds-truncate"><strong>¥3,770</strong></div></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </article>
+
+            <!-- Calendar View (NEW - Koyu Feature) -->
+            <article class="slds-card slds-m-top_medium" id="calendarView">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">Monthly Calendar View - April 2025</h2>
+                            <p class="slds-text-body_small">Koyu-style attendance tracking • Scroll horizontally to see all days →</p>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner" style="overflow-x: auto; padding-bottom: 1rem;">
+                    <div class="calendar-grid">
+                        <!-- Header Row -->
+                        <div class="calendar-header">Teacher</div>
+                        <div class="calendar-header">1</div>
+                        <div class="calendar-header">2</div>
+                        <div class="calendar-header">3</div>
+                        <div class="calendar-header">4</div>
+                        <div class="calendar-header">5</div>
+                        <div class="calendar-header">6</div>
+                        <div class="calendar-header">7</div>
+                        <div class="calendar-header">8</div>
+                        <div class="calendar-header">9</div>
+                        <div class="calendar-header">10</div>
+                        <div class="calendar-header">11</div>
+                        <div class="calendar-header">12</div>
+                        <div class="calendar-header">13</div>
+                        <div class="calendar-header">14</div>
+                        <div class="calendar-header">15</div>
+                        <div class="calendar-header">16</div>
+                        <div class="calendar-header">17</div>
+                        <div class="calendar-header">18</div>
+                        <div class="calendar-header">19</div>
+                        <div class="calendar-header">20</div>
+                        <div class="calendar-header">21</div>
+                        <div class="calendar-header">22</div>
+                        <div class="calendar-header">23</div>
+                        <div class="calendar-header">24</div>
+                        <div class="calendar-header">25</div>
+                        <div class="calendar-header">26</div>
+                        <div class="calendar-header">27</div>
+                        <div class="calendar-header">28</div>
+                        <div class="calendar-header">29</div>
+                        <div class="calendar-header">30</div>
+
+                        <!-- Teacher 1: Tanaka Kenji -->
+                        <div class="calendar-teacher-cell">田中健二<br>Tanaka</div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+
+                        <!-- Teacher 2: Suzuki Yuki -->
+                        <div class="calendar-teacher-cell">鈴木ゆき<br>Suzuki</div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+
+                        <!-- Teacher 3: Yamada Hiroshi -->
+                        <div class="calendar-teacher-cell">山田浩<br>Yamada</div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell"></div>
+                        <div class="calendar-day-cell weekend has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell weekend"></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                        <div class="calendar-day-cell has-lesson"><span class="lesson-mark">✓</span></div>
+                    </div>
+
+                    <div class="slds-m-top_large">
+                        <p class="slds-text-body_small slds-text-color_weak">
+                            <strong>Legend:</strong> ✓ = Lesson taught •
+                            <span style="background: #fef6f6; padding: 0.25rem 0.5rem;">Weekend</span> •
+                            <span style="background: #e8f4f8; padding: 0.25rem 0.5rem;">Has Lesson</span>
+                        </p>
+                    </div>
+                </div>
+            </article>
+        </div>
+
+        <!-- DEMO FLOW - Complete End-to-End Example -->
+        <div id="demoFlow" class="app-screen">
+            <div class="slds-page-header">
+                <div class="slds-page-header__row">
+                    <div class="slds-page-header__col-title">
+                        <div class="slds-media">
+                            <div class="slds-media__body">
+                                <div class="slds-page-header__name">
+                                    <h1><span class="slds-page-header__title">🎬 Complete Demo Flow</span></h1>
+                                </div>
+                                <p class="slds-page-header__name-meta">Setup → Lesson → Calculation → Payment</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 1: Setup Pay Rule -->
+            <article class="slds-card slds-m-top_large">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">
+                                <span class="slds-badge slds-badge_inverse">Step 1</span>
+                                Admin Creates Pay Rule
+                            </h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-grid slds-gutters">
+                        <div class="slds-col slds-size_1-of-2">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-heading_small slds-m-bottom_small">Rule Configuration (R001)</p>
+                                <dl class="slds-dl_horizontal">
+                                    <dt class="slds-dl_horizontal__label">Rule Name:</dt>
+                                    <dd class="slds-dl_horizontal__detail">Junior Math Group Weekday</dd>
+
+                                    <dt class="slds-dl_horizontal__label">Scope - Lesson Criteria:</dt>
+                                    <dd class="slds-dl_horizontal__detail">
+                                        • Teaching Method: <strong>Group</strong><br>
+                                        • Subject: <strong>Math</strong><br>
+                                        • Lesson Type: <strong>Normal Lesson</strong><br>
+                                        • Location: <strong>Any</strong> (applies to all locations)<br>
+                                        • Teaching Medium: <strong>Any</strong>
+                                    </dd>
+
+                                    <dt class="slds-dl_horizontal__label">Base Rate:</dt>
+                                    <dd class="slds-dl_horizontal__detail">¥1,800/hour</dd>
+
+                                    <dt class="slds-dl_horizontal__label">Multipliers:</dt>
+                                    <dd class="slds-dl_horizontal__detail">
+                                        • Weekend: ×1.16 (Sat/Sun)<br>
+                                        • Evening: ×1.05 (after 6 PM)
+                                    </dd>
+                                </dl>
+                            </div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <div class="slds-box slds-theme_info">
+                                <p class="slds-text-heading_small slds-m-bottom_small">📝 What Happens</p>
+                                <ul class="slds-list_dotted">
+                                    <li>Admin uses the <strong>5-step wizard</strong> to create rule R001</li>
+                                    <li>Defines scope: Which lessons this rule applies to</li>
+                                    <li>Sets base calculation: ¥1,800 per hour</li>
+                                    <li>Adds multipliers for weekend and evening</li>
+                                    <li>Reviews and activates the rule</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Step 2: Assign Teacher to Rule -->
+            <article class="slds-card slds-m-top_large">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">
+                                <span class="slds-badge slds-badge_inverse">Step 2</span>
+                                Assign Teacher to Pay Rule
+                            </h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-grid slds-gutters">
+                        <div class="slds-col slds-size_1-of-2">
+                            <div class="slds-box slds-theme_shade">
+                                <p class="slds-text-heading_small slds-m-bottom_small">Teacher: 田中健二 (Tanaka Kenji)</p>
+                                <dl class="slds-dl_horizontal">
+                                    <dt class="slds-dl_horizontal__label">Assigned Pay Rule:</dt>
+                                    <dd class="slds-dl_horizontal__detail">R001 - Junior Math Group Weekday</dd>
+
+                                    <dt class="slds-dl_horizontal__label">Base Rate:</dt>
+                                    <dd class="slds-dl_horizontal__detail">¥1,800/hour</dd>
+
+                                    <dt class="slds-dl_horizontal__label">Teaching Method:</dt>
+                                    <dd class="slds-dl_horizontal__detail">Group</dd>
+
+                                    <dt class="slds-dl_horizontal__label">Lesson Type:</dt>
+                                    <dd class="slds-dl_horizontal__detail">Normal Lesson</dd>
+                                </dl>
+                            </div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <div class="slds-box slds-theme_info">
+                                <p class="slds-text-heading_small slds-m-bottom_small">📝 What Happens</p>
+                                <ul class="slds-list_dotted">
+                                    <li>Admin goes to <strong>Teacher Profiles</strong></li>
+                                    <li>Selects teacher: <strong>Tanaka Kenji</strong></li>
+                                    <li>Assigns pay rule: <strong>R001</strong></li>
+                                    <li>Tanaka will be paid according to R001 for all matching lessons</li>
+                                    <li>Simple assignment - no custom overrides needed</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Step 3: Lesson Completed -->
+            <article class="slds-card slds-m-top_large">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">
+                                <span class="slds-badge slds-badge_inverse">Step 3</span>
+                                Lesson Completed
+                            </h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-grid slds-gutters">
+                        <div class="slds-col slds-size_1-of-2">
+                            <div class="slds-box" style="border-left: 4px solid #0176d3;">
+                                <p class="slds-text-heading_small slds-m-bottom_small">📚 Lesson Details</p>
+                                <table class="slds-table slds-table_bordered">
+                                    <tbody>
+                                        <tr>
+                                            <th scope="row">Teacher</th>
+                                            <td>田中健二 (Tanaka Kenji)</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Date</th>
+                                            <td>Saturday, April 5, 2025</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Time</th>
+                                            <td>14:00 - 15:30 (1.5 hours)</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Location</th>
+                                            <td>Hana Branch (花)</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Subject</th>
+                                            <td>中１数学 (JHS Math)</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Teaching Method</th>
+                                            <td>Group (6 students)</td>
+                                        </tr>
+                                        <tr>
+                                            <th scope="row">Lesson Type</th>
+                                            <td>Normal Lesson</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2">
+                            <div class="slds-box slds-theme_success">
+                                <p class="slds-text-heading_small slds-m-bottom_small">✅ Lesson Status</p>
+                                <div class="slds-m-top_medium">
+                                    <p><strong>Status:</strong> <span class="slds-badge slds-theme_success">Completed</span></p>
+                                    <p class="slds-m-top_small"><strong>Attendance:</strong> 6/6 students present</p>
+                                    <p class="slds-m-top_small"><strong>Completed at:</strong> 15:35 (April 5, 2025)</p>
+                                </div>
+                                <div class="slds-m-top_large slds-p-top_medium" style="border-top: 1px solid #ccc;">
+                                    <p class="slds-text-body_small slds-text-color_weak">
+                                        When the lesson is marked as <strong>completed</strong>,
+                                        the system automatically triggers pay calculation based on the matched rules.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Step 4: System Calculation -->
+            <article class="slds-card slds-m-top_large">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">
+                                <span class="slds-badge slds-badge_inverse">Step 4</span>
+                                System Calculates Pay
+                            </h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-box slds-theme_warning slds-m-bottom_medium">
+                        <p class="slds-text-heading_small">⚙️ Automatic Calculation Process</p>
+                        <ol class="slds-list_ordered slds-m-top_small">
+                            <li>System identifies teacher: <strong>Tanaka Kenji</strong></li>
+                            <li>Checks teacher's assigned pay rule: <strong>R001</strong></li>
+                            <li>Matches lesson conditions to rule scope ✓</li>
+                            <li>Applies pay rule calculation</li>
+                            <li>Calculates final pay amount</li>
+                        </ol>
+                    </div>
+
+                    <div class="calc-box" style="background: white; border: 2px solid #0176d3; padding: 1.5rem;">
+                        <p class="slds-text-heading_medium slds-m-bottom_medium" style="color: #0176d3;">
+                            💰 Pay Calculation Breakdown
+                        </p>
+
+                        <div class="slds-m-bottom_large">
+                            <p class="slds-text-heading_small">📋 Step-by-Step Calculation:</p>
+                            <table class="slds-table slds-table_bordered slds-m-top_small">
+                                <thead>
+                                    <tr class="slds-line-height_reset">
+                                        <th style="width: 40%;">Component</th>
+                                        <th style="width: 35%;">Calculation</th>
+                                        <th style="width: 25%; text-align: right;">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><strong>1. Base Rate</strong></td>
+                                        <td>
+                                            <span class="slds-badge">Pay Rule R001</span><br>
+                                            Base rate: ¥1,800/hr × 1.5h
+                                        </td>
+                                        <td style="text-align: right;">¥2,700</td>
+                                    </tr>
+                                    <tr style="background: #f3f3f2;">
+                                        <td><strong>2. Weekend Multiplier</strong></td>
+                                        <td>
+                                            <span class="slds-badge">Pay Rule R001</span><br>
+                                            Saturday: ¥2,700 × 1.16
+                                        </td>
+                                        <td style="text-align: right;">¥3,132</td>
+                                    </tr>
+                                    <tr style="background: #d8edff; font-weight: bold; font-size: 1.1rem;">
+                                        <td colspan="2"><strong>FINAL PAY</strong></td>
+                                        <td style="text-align: right; color: #0176d3;">¥3,132</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="slds-box slds-theme_shade slds-m-top_medium">
+                            <p class="slds-text-heading_small slds-m-bottom_small">🔍 Key Points:</p>
+                            <ul class="slds-list_dotted">
+                                <li><strong>Base rate</strong> (¥1,800/hr) from assigned pay rule R001</li>
+                                <li><strong>Lesson duration</strong> (1.5 hours) multiplied by base rate</li>
+                                <li><strong>Weekend multiplier</strong> (×1.16) applied for Saturday lesson</li>
+                                <li><strong>Simple calculation</strong> - no teacher-specific overrides needed</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Step 5: Result in Timesheet -->
+            <article class="slds-card slds-m-top_large">
+                <div class="slds-card__header slds-grid">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title">
+                                <span class="slds-badge slds-badge_inverse">Step 5</span>
+                                Entry Added to Timesheet
+                            </h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-box slds-theme_success slds-m-bottom_medium">
+                        <p class="slds-text-heading_small">✅ Timesheet Entry Created</p>
+                        <p class="slds-m-top_small">The calculated pay is automatically added to Tanaka's monthly timesheet for April 2025.</p>
+                    </div>
+
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered slds-table_col-bordered">
+                        <thead>
+                            <tr>
+                                <th scope="col"><div class="slds-truncate">Date</div></th>
+                                <th scope="col"><div class="slds-truncate">Course</div></th>
+                                <th scope="col"><div class="slds-truncate">Location</div></th>
+                                <th scope="col"><div class="slds-truncate">Hours</div></th>
+                                <th scope="col"><div class="slds-truncate">Base Pay</div></th>
+                                <th scope="col"><div class="slds-truncate">Multipliers</div></th>
+                                <th scope="col"><div class="slds-truncate">Total</div></th>
+                                <th scope="col"><div class="slds-truncate">Rule</div></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr style="background: #d8edff;">
+                                <th scope="row"><div class="slds-truncate">Apr 5 (Sat)</div></th>
+                                <td><div class="slds-truncate">中１数学</div></td>
+                                <td><div class="slds-truncate">花 (Hana)</div></td>
+                                <td><div class="slds-truncate">1.5</div></td>
+                                <td><div class="slds-truncate">¥2,700</div></td>
+                                <td><div class="slds-truncate">×1.16</div></td>
+                                <td><div class="slds-truncate"><strong style="color: #0176d3; font-size: 1.1rem;">¥3,132</strong></div></td>
+                                <td><span class="slds-badge">R001</span></td>
+                            </tr>
+                            <tr>
+                                <th scope="row"><div class="slds-truncate">Apr 7 (Mon)</div></th>
+                                <td><div class="slds-truncate">中１数学</div></td>
+                                <td><div class="slds-truncate">Main Office</div></td>
+                                <td><div class="slds-truncate">1.5</div></td>
+                                <td><div class="slds-truncate">¥2,700</div></td>
+                                <td><div class="slds-truncate">-</div></td>
+                                <td><div class="slds-truncate"><strong>¥2,700</strong></div></td>
+                                <td><span class="slds-badge">R001</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="slds-m-top_large">
+                        <div class="slds-grid slds-gutters">
+                            <div class="slds-col slds-size_1-of-2">
+                                <div class="slds-box">
+                                    <p class="slds-text-heading_small">📊 Monthly Summary</p>
+                                    <dl class="slds-dl_horizontal slds-m-top_small">
+                                        <dt class="slds-dl_horizontal__label">Teacher:</dt>
+                                        <dd class="slds-dl_horizontal__detail">田中健二 (Tanaka Kenji)</dd>
+
+                                        <dt class="slds-dl_horizontal__label">Total Lessons:</dt>
+                                        <dd class="slds-dl_horizontal__detail">32 lessons (shown: 2)</dd>
+
+                                        <dt class="slds-dl_horizontal__label">Total Hours:</dt>
+                                        <dd class="slds-dl_horizontal__detail">48 hours</dd>
+
+                                        <dt class="slds-dl_horizontal__label">Total Pay:</dt>
+                                        <dd class="slds-dl_horizontal__detail" style="font-size: 1.2rem; color: #0176d3;">
+                                            <strong>¥107,450</strong>
+                                        </dd>
+                                    </dl>
+                                </div>
+                            </div>
+                            <div class="slds-col slds-size_1-of-2">
+                                <div class="slds-box slds-theme_info">
+                                    <p class="slds-text-heading_small">🎯 Next Steps</p>
+                                    <ul class="slds-list_dotted slds-m-top_small">
+                                        <li>Teacher can view their timesheet</li>
+                                        <li>Admin reviews and approves timesheets</li>
+                                        <li>Finance exports for payroll processing</li>
+                                        <li>Payment processed based on approved amounts</li>
+                                    </ul>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+
+            <!-- Summary -->
+            <article class="slds-card slds-m-top_large" style="border: 3px solid #0176d3;">
+                <div class="slds-card__header" style="background: #0176d3;">
+                    <header class="slds-media slds-media_center">
+                        <div class="slds-media__body">
+                            <h2 class="slds-card__header-title" style="color: white;">
+                                🎉 Complete Flow Summary
+                            </h2>
+                        </div>
+                    </header>
+                </div>
+                <div class="slds-card__body slds-card__body_inner">
+                    <div class="slds-grid slds-gutters">
+                        <div class="slds-col slds-size_1-of-3">
+                            <div class="slds-box slds-text-align_center">
+                                <p class="slds-text-heading_large" style="color: #0176d3;">⚙️</p>
+                                <p class="slds-text-heading_small">Setup</p>
+                                <p class="slds-text-body_small slds-m-top_small">
+                                    Admin creates rules and configures teacher profiles
+                                </p>
+                            </div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3">
+                            <div class="slds-box slds-text-align_center">
+                                <p class="slds-text-heading_large" style="color: #0176d3;">📚</p>
+                                <p class="slds-text-heading_small">Teaching</p>
+                                <p class="slds-text-body_small slds-m-top_small">
+                                    Teacher completes lessons, system captures data
+                                </p>
+                            </div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-3">
+                            <div class="slds-box slds-text-align_center">
+                                <p class="slds-text-heading_large" style="color: #0176d3;">💰</p>
+                                <p class="slds-text-heading_small">Payment</p>
+                                <p class="slds-text-body_small slds-m-top_small">
+                                    Automatic calculation and timesheet entry
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="slds-box slds-theme_shade slds-m-top_large">
+                        <p class="slds-text-heading_small slds-m-bottom_small">✨ Key Benefits of This System:</p>
+                        <div class="slds-grid slds-gutters slds-m-top_medium">
+                            <div class="slds-col slds-size_1-of-2">
+                                <ul class="slds-list_dotted">
+                                    <li><strong>Automated:</strong> No manual calculation needed</li>
+                                    <li><strong>Flexible:</strong> Rules + teacher-specific overrides</li>
+                                    <li><strong>Transparent:</strong> Full calculation breakdown available</li>
+                                    <li><strong>Accurate:</strong> Consistent application of complex rules</li>
+                                </ul>
+                            </div>
+                            <div class="slds-col slds-size_1-of-2">
+                                <ul class="slds-list_dotted">
+                                    <li><strong>Scalable:</strong> Handles multiple rules and teachers</li>
+                                    <li><strong>Auditable:</strong> Clear trail of which rules applied</li>
+                                    <li><strong>User-friendly:</strong> Visual wizards and clear interfaces</li>
+                                    <li><strong>Koyu-compatible:</strong> Familiar patterns from existing system</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+        </div>
+    </div>
+
+    <script>
+        // Data persistence using localStorage
+        const STORAGE_KEY = 'payRules';
+
+        // Initialize with default rules if localStorage is empty
+        function initializeRules() {
+            const existing = localStorage.getItem(STORAGE_KEY);
+            if (!existing) {
+                const defaultRules = [
+                    {
+                        id: 'R001',
+                        name: 'Junior Math Group Weekday',
+                        scope: 'Group, Normal Lesson',
+                        baseRate: 1800,
+                        teachingMedium: '',
+                        teachingMethod: 'Group',
+                        prefecture: '',
+                        location: '',
+                        lessonType: 'Normal_Lesson',
+                        teacherSkillLevel: '',
+                        teacherType: '',
+                        status: 'Active',
+                        createdDate: '2025-04-01'
+                    },
+                    {
+                        id: 'R002',
+                        name: 'Individual Instruction',
+                        scope: 'Individual',
+                        baseRate: 2500,
+                        teachingMedium: '',
+                        teachingMethod: 'Individual',
+                        prefecture: '',
+                        location: '',
+                        lessonType: '',
+                        teacherSkillLevel: '',
+                        teacherType: '',
+                        status: 'Active',
+                        createdDate: '2025-04-01'
+                    }
+                ];
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultRules));
+            }
+        }
+
+        // Get all rules from localStorage
+        function getRules() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            return data ? JSON.parse(data) : [];
+        }
+
+        // Save rules to localStorage
+        function saveRules(rules) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(rules));
+        }
+
+        // Generate next rule ID
+        function generateRuleId() {
+            const rules = getRules();
+            if (rules.length === 0) return 'R001';
+
+            const lastId = rules[rules.length - 1].id;
+            const num = parseInt(lastId.substring(1)) + 1;
+            return 'R' + num.toString().padStart(3, '0');
+        }
+
+        // Sample lesson data for analysis
+        const sampleLessons = [
+            // Group lessons - Normal (High skill teachers)
+            { course: '中１数学', method: 'Group', type: 'Normal Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'High', teacherType: 'Main_Teacher' },
+            { course: '中２英語', method: 'Group', type: 'Normal Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '中３数学', method: 'Group', type: 'Normal Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'High', teacherType: 'Main_Teacher' },
+            { course: '高１物理', method: 'Group', type: 'Normal Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'High', teacherType: 'Main_Teacher' },
+            { course: '高２化学', method: 'Group', type: 'Normal Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '中１英語', method: 'Group', type: 'Normal Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'Low', teacherType: 'Main_Teacher' },
+
+            // Individual lessons - Normal (mixed skill levels)
+            { course: '中３数学', method: 'Individual', type: 'Normal Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'High', teacherType: 'Main_Teacher' },
+            { course: '中２数学', method: 'Individual', type: 'Normal Lesson', prefecture: 'Kyoto', location: 'Location 3', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '高３英語', method: 'Individual', type: 'Normal Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'High', teacherType: 'Main_Teacher' },
+            { course: '中１国語', method: 'Individual', type: 'Normal Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'Low', teacherType: 'Sub_Teacher' },
+
+            // Trial lessons (various skill levels - often use lower skill or sub teachers)
+            { course: '中１数学', method: 'Group', type: 'Trial Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'Low', teacherType: 'Sub_Teacher' },
+            { course: '中２数学', method: 'Group', type: 'Trial Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'Medium', teacherType: 'Sub_Teacher' },
+            { course: '高１英語', method: 'Group', type: 'Trial Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'Low', teacherType: 'Sub_Teacher' },
+            { course: '中３理科', method: 'Individual', type: 'Trial Lesson', prefecture: 'Kyoto', location: 'Location 3', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '中２英語', method: 'Individual', type: 'Trial Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'Low', teacherType: 'Sub_Teacher' },
+
+            // First Time lessons
+            { course: '中１数学', method: 'Group', type: 'First Time Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '中２英語', method: 'Group', type: 'First Time Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '高１数学', method: 'Individual', type: 'First Time Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'High', teacherType: 'Main_Teacher' },
+
+            // Substitute lessons (often use sub teachers)
+            { course: '中３数学', method: 'Group', type: 'Substitute Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'Medium', teacherType: 'Sub_Teacher' },
+            { course: '高２物理', method: 'Group', type: 'Substitute Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'Medium', teacherType: 'Sub_Teacher' },
+            { course: '中１英語', method: 'Individual', type: 'Substitute Lesson', prefecture: 'Kyoto', location: 'Location 3', skillLevel: 'Low', teacherType: 'Sub_Teacher' },
+
+            // Re-allocated lessons
+            { course: '中２数学', method: 'Group', type: 'Re-allocated Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '高１化学', method: 'Individual', type: 'Re-allocated Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'High', teacherType: 'Main_Teacher' },
+
+            // Trainee lessons (always low skill)
+            { course: '中１数学', method: 'Group', type: 'Trainee Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'Low', teacherType: 'Sub_Teacher' },
+            { course: '中３英語', method: 'Group', type: 'Trainee Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'Low', teacherType: 'Sub_Teacher' },
+            { course: '高２数学', method: 'Individual', type: 'Trainee Lesson', prefecture: 'Kyoto', location: 'Location 3', skillLevel: 'Low', teacherType: 'Sub_Teacher' },
+
+            // Location 3 specific lessons
+            { course: '中１理科', method: 'Group', type: 'Normal Lesson', prefecture: 'Kyoto', location: 'Location 3', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '中２社会', method: 'Group', type: 'Normal Lesson', prefecture: 'Kyoto', location: 'Location 3', skillLevel: 'Low', teacherType: 'Sub_Teacher' },
+            { course: '高１英語', method: 'Individual', type: 'Normal Lesson', prefecture: 'Kyoto', location: 'Location 3', skillLevel: 'High', teacherType: 'Main_Teacher' },
+
+            // Mixed scenarios
+            { course: '小６算数', method: 'Group', type: 'Normal Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '小６国語', method: 'Individual', type: 'Normal Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'Medium', teacherType: 'Main_Teacher' },
+            { course: '中３受験対策', method: 'Group', type: 'Normal Lesson', prefecture: 'Tokyo', location: 'Location 1', skillLevel: 'High', teacherType: 'Main_Teacher' },
+            { course: '高３受験英語', method: 'Individual', type: 'Normal Lesson', prefecture: 'Osaka', location: 'Location 2', skillLevel: 'High', teacherType: 'Main_Teacher' },
+        ];
+
+        // Check if a lesson matches a rule
+        function lessonMatchesRule(lesson, rule) {
+            // Check teaching method
+            if (rule.teachingMethod && rule.teachingMethod !== lesson.method) {
+                return false;
+            }
+
+            // Check lesson type (normalize the format)
+            if (rule.lessonType) {
+                const normalizedRuleType = rule.lessonType.replace('_', ' ');
+                if (normalizedRuleType !== lesson.type) {
+                    return false;
+                }
+            }
+
+            // Check prefecture
+            if (rule.prefecture && rule.prefecture !== lesson.prefecture) {
+                return false;
+            }
+
+            // Check location
+            if (rule.location && rule.location !== lesson.location) {
+                return false;
+            }
+
+            // Check teacher skill level
+            if (rule.teacherSkillLevel && rule.teacherSkillLevel !== lesson.skillLevel) {
+                return false;
+            }
+
+            // Check teacher type
+            if (rule.teacherType && rule.teacherType !== lesson.teacherType) {
+                return false;
+            }
+
+            // If all checks pass (or are empty/Any), it's a match
+            return true;
+        }
+
+        // Find lessons without matching rules
+        function findUncoveredLessons() {
+            const rules = getRules();
+            const uncovered = [];
+
+            sampleLessons.forEach(lesson => {
+                const hasMatch = rules.some(rule => lessonMatchesRule(lesson, rule));
+                if (!hasMatch) {
+                    // Check if this combination already exists in uncovered
+                    const existing = uncovered.find(u =>
+                        u.course === lesson.course &&
+                        u.method === lesson.method &&
+                        u.type === lesson.type &&
+                        u.prefecture === lesson.prefecture &&
+                        u.location === lesson.location &&
+                        u.skillLevel === lesson.skillLevel &&
+                        u.teacherType === lesson.teacherType
+                    );
+
+                    if (existing) {
+                        existing.count++;
+                    } else {
+                        uncovered.push({
+                            course: lesson.course,
+                            method: lesson.method,
+                            type: lesson.type,
+                            prefecture: lesson.prefecture,
+                            location: lesson.location,
+                            skillLevel: lesson.skillLevel,
+                            teacherType: lesson.teacherType,
+                            count: 1
+                        });
+                    }
+                }
+            });
+
+            return uncovered;
+        }
+
+        // Display uncovered lessons
+        function displayUncoveredLessons() {
+            const uncovered = findUncoveredLessons();
+            const card = document.getElementById('uncoveredLessonsCard');
+            const tbody = document.getElementById('uncoveredLessonsBody');
+            const countEl = document.getElementById('uncoveredCount');
+
+            if (!tbody || !card) return;
+
+            if (uncovered.length === 0) {
+                card.style.display = 'none';
+                return;
+            }
+
+            // Show the card
+            card.style.display = 'block';
+            countEl.textContent = uncovered.length;
+
+            // Clear existing rows
+            tbody.innerHTML = '';
+
+            // Add rows for each uncovered lesson combination
+            uncovered.forEach(lesson => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td><div class="slds-truncate">${lesson.course}</div></td>
+                    <td><div class="slds-truncate">${lesson.method}</div></td>
+                    <td><div class="slds-truncate">${lesson.type}</div></td>
+                    <td><div class="slds-truncate"><span class="slds-badge slds-theme_info">${lesson.prefecture}</span></div></td>
+                    <td><div class="slds-truncate">${lesson.location}</div></td>
+                    <td><div class="slds-truncate"><span class="slds-badge ${lesson.skillLevel === 'High' ? 'slds-theme_success' : lesson.skillLevel === 'Medium' ? 'slds-theme_warning' : ''}">${lesson.skillLevel}</span></div></td>
+                    <td><div class="slds-truncate">${lesson.teacherType.replace('_', ' ')}</div></td>
+                    <td><div class="slds-truncate"><span class="slds-badge">${lesson.count} lesson${lesson.count > 1 ? 's' : ''}</span></div></td>
+                    <td>
+                        <button class="slds-button slds-button_brand" onclick="createRuleFromLesson('${lesson.method}', '${lesson.type}', '${lesson.prefecture}', '${lesson.location}', '${lesson.skillLevel}', '${lesson.teacherType}')">
+                            + Create Rule
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Pre-fill wizard with lesson data
+        function createRuleFromLesson(method, type, prefecture, location, skillLevel, teacherType) {
+            // Set form values
+            document.getElementById('teachingMethod').value = method;
+            document.getElementById('lessonType').value = type.replace(' ', '_');
+            document.getElementById('prefecture').value = prefecture;
+            document.getElementById('ruleLocation').value = location;
+            document.getElementById('teacherSkillLevel').value = skillLevel;
+            document.getElementById('teacherType').value = teacherType;
+
+            // Go to wizard
+            goTo('wizard');
+            nextStep(1);
+        }
+
+        // Load and display rules in the dashboard
+        function loadRulesTable() {
+            const rules = getRules();
+            const tbody = document.getElementById('rulesTableBody');
+            const countEl = document.getElementById('activeRulesCount');
+
+            if (!tbody) return;
+
+            // Update count
+            countEl.textContent = rules.length;
+
+            // Clear existing rows
+            tbody.innerHTML = '';
+
+            // Add rows for each rule
+            rules.forEach(rule => {
+                const row = document.createElement('tr');
+                const paymentBasis = rule.paymentBasis || 'hourly'; // Default to hourly for backwards compatibility
+                row.innerHTML = `
+                    <th scope="row"><div class="slds-truncate">${rule.id}</div></th>
+                    <td><div class="slds-truncate">${rule.name}</div></td>
+                    <td><div class="slds-truncate">${rule.scope}</div></td>
+                    <td><div class="slds-truncate">${formatRate(rule.baseRate, paymentBasis)}</div></td>
+                    <td><span class="slds-badge slds-theme_success">${rule.status}</span></td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            // Also update uncovered lessons
+            displayUncoveredLessons();
+        }
+
+        // Navigation function
+        function goTo(screen) {
+            document.querySelectorAll('.app-screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screen).classList.add('active');
+
+            // Reload rules table when going to dashboard
+            if (screen === 'dashboard') {
+                loadRulesTable();
+            }
+
+            window.scrollTo(0, 0);
+        }
+
+        // Wizard navigation
+        function nextStep(step) {
+            document.querySelectorAll('.wizard-step').forEach(s => s.style.display = 'none');
+            document.getElementById('wizardStep' + step).style.display = 'block';
+
+            document.querySelectorAll('.slds-progress__item').forEach(item => {
+                item.classList.remove('slds-is-active', 'slds-is-completed');
+            });
+
+            for (let i = 1; i < step; i++) {
+                const el = document.getElementById('step' + i + 'Progress');
+                if (el) el.classList.add('slds-is-completed');
+            }
+            const activeEl = document.getElementById('step' + step + 'Progress');
+            if (activeEl) activeEl.classList.add('slds-is-active');
+
+            const titles = {
+                1: 'Step 1 of 5 • Basic Information',
+                2: 'Step 2 of 5 • Scope Conditions',
+                3: 'Step 3 of 5 • Base Calculation',
+                4: 'Step 4 of 5 • Multipliers',
+                5: 'Step 5 of 5 • Review & Activate'
+            };
+            document.getElementById('wizardStepTitle').textContent = titles[step];
+            window.scrollTo(0, 0);
+        }
+
+        function prevStep(step) {
+            nextStep(step);
+        }
+
+        // Update base rate label based on payment basis selection
+        function updateBaseRateLabel() {
+            const paymentBasis = document.getElementById('paymentBasis').value;
+            const label = document.getElementById('baseRateLabel');
+            const help = document.getElementById('baseRateHelp');
+            const baseRateInput = document.getElementById('baseRate');
+
+            if (paymentBasis === 'lesson') {
+                label.textContent = 'Base Rate Per Lesson (¥)';
+                help.textContent = 'Flat amount paid per lesson, regardless of duration';
+                baseRateInput.value = '3000';
+            } else {
+                label.textContent = 'Base Hourly Rate (¥)';
+                help.textContent = 'Amount paid per hour of teaching';
+                baseRateInput.value = '1800';
+            }
+        }
+
+        // Format rate with correct unit based on payment basis
+        function formatRate(rate, paymentBasis) {
+            const unit = paymentBasis === 'lesson' ? '/lesson' : '/hr';
+            return `¥${rate}${unit}`;
+        }
+
+        // Save rule when wizard is completed
+        function activateWizard() {
+            // Capture form data
+            const ruleName = document.getElementById('ruleName').value || 'Unnamed Rule';
+            const baseRate = parseInt(document.getElementById('baseRate').value) || 0;
+            const paymentBasis = document.getElementById('paymentBasis').value;
+            const teachingMedium = document.getElementById('teachingMedium').value;
+            const teachingMethod = document.getElementById('teachingMethod').value;
+            const prefecture = document.getElementById('prefecture').value;
+            const location = document.getElementById('ruleLocation').value;
+            const lessonType = document.getElementById('lessonType').value;
+            const teacherSkillLevel = document.getElementById('teacherSkillLevel').value;
+            const teacherType = document.getElementById('teacherType').value;
+
+            // Build scope description
+            let scopeParts = [];
+            if (prefecture) scopeParts.push(prefecture);
+            if (teachingMethod) scopeParts.push(teachingMethod);
+            if (lessonType) scopeParts.push(lessonType.replace('_', ' '));
+            if (teacherSkillLevel) scopeParts.push(teacherSkillLevel + ' Skill');
+            if (teacherType) scopeParts.push(teacherType.replace('_', ' '));
+            const scope = scopeParts.length > 0 ? scopeParts.join(', ') : 'Any';
+
+            // Create new rule object
+            const newRule = {
+                id: generateRuleId(),
+                name: ruleName,
+                scope: scope,
+                baseRate: baseRate,
+                paymentBasis: paymentBasis,
+                teachingMedium: teachingMedium,
+                teachingMethod: teachingMethod,
+                prefecture: prefecture,
+                location: location,
+                lessonType: lessonType,
+                teacherSkillLevel: teacherSkillLevel,
+                teacherType: teacherType,
+                status: 'Active',
+                createdDate: new Date().toISOString().split('T')[0]
+            };
+
+            // Save to localStorage
+            const rules = getRules();
+            rules.push(newRule);
+            saveRules(rules);
+
+            // Show success message
+            const msg = document.getElementById('wizardSuccess');
+            msg.classList.add('show');
+
+            // Reset form and go to dashboard
+            setTimeout(() => {
+                msg.classList.remove('show');
+                resetWizardForm();
+                goTo('dashboard');
+            }, 2000);
+        }
+
+        // Reset wizard form
+        function resetWizardForm() {
+            document.getElementById('ruleName').value = '';
+            document.getElementById('baseRate').value = '1800';
+            document.getElementById('paymentBasis').value = 'hourly';
+            document.getElementById('teachingMedium').value = '';
+            document.getElementById('teachingMethod').value = 'Group';
+            document.getElementById('prefecture').value = '';
+            document.getElementById('ruleLocation').value = '';
+            document.getElementById('lessonType').value = 'Normal_Lesson';
+            document.getElementById('teacherSkillLevel').value = '';
+            document.getElementById('teacherType').value = '';
+            updateBaseRateLabel(); // Reset the label to "hourly"
+            nextStep(1);
+        }
+
+        // Teacher Profile Functions
+        let selectedRuleId = null;
+
+        function loadTeacherProfile() {
+            const teacherId = document.getElementById('teacherSelect').value;
+            const payRulesCard = document.getElementById('payRulesCard');
+
+            if (teacherId) {
+                // Show pay rules table with editable rates
+                payRulesCard.style.display = 'block';
+
+                // Load rules into table with editable fields
+                loadPayRulesTable();
+            } else {
+                payRulesCard.style.display = 'none';
+            }
+        }
+
+        function loadPayRulesTable() {
+            const rules = getRules();
+            const tbody = document.getElementById('rulesTableForTeacher');
+
+            // Clear existing rows
+            tbody.innerHTML = '';
+
+            if (rules.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" class="slds-text-align_center">No pay rules available. Please create a rule first.</td></tr>';
+                return;
+            }
+
+            // Add row for each rule with editable custom rate field
+            rules.forEach(rule => {
+                const row = document.createElement('tr');
+                const paymentBasis = rule.paymentBasis || 'hourly'; // Default to hourly for backwards compatibility
+                row.innerHTML = `
+                    <td><div class="slds-truncate"><strong>${rule.id}</strong></div></td>
+                    <td><div class="slds-truncate">${rule.name}</div></td>
+                    <td><div class="slds-truncate">${rule.scope || 'Any'}</div></td>
+                    <td><div class="slds-truncate">${rule.teachingMethod || 'Any'}</div></td>
+                    <td><div class="slds-truncate">${rule.prefecture || 'Any'}</div></td>
+                    <td class="slds-text-align_center">
+                        <div class="slds-truncate"><strong>${formatRate(rule.baseRate, paymentBasis)}</strong></div>
+                    </td>
+                    <td class="slds-text-align_center">
+                        <div class="slds-form-element">
+                            <div class="slds-form-element__control">
+                                <input type="number"
+                                       id="customRate_${rule.id}"
+                                       class="slds-input"
+                                       placeholder="¥${rule.baseRate}"
+                                       min="0"
+                                       data-rule-id="${rule.id}"
+                                       data-system-rate="${rule.baseRate}"
+                                       data-payment-basis="${paymentBasis}"
+                                       oninput="updateRateStatus('${rule.id}')"
+                                       style="text-align: center; width: 120px;">
+                            </div>
+                        </div>
+                    </td>
+                    <td class="slds-text-align_center">
+                        <span id="status_${rule.id}" class="slds-badge">—</span>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        // Update status badge when custom rate is entered
+        function updateRateStatus(ruleId) {
+            const customRateInput = document.getElementById(`customRate_${ruleId}`);
+            const statusBadge = document.getElementById(`status_${ruleId}`);
+            const customRate = parseInt(customRateInput.value);
+            const systemRate = parseInt(customRateInput.getAttribute('data-system-rate'));
+
+            if (customRate && customRate > 0) {
+                if (customRate !== systemRate) {
+                    statusBadge.textContent = 'Custom';
+                    statusBadge.className = 'slds-badge slds-theme_warning';
+                } else {
+                    statusBadge.textContent = 'Same';
+                    statusBadge.className = 'slds-badge';
+                }
+            } else {
+                statusBadge.textContent = '—';
+                statusBadge.className = 'slds-badge';
+            }
+        }
+
+        function saveTeacherProfile() {
+            const teacherId = document.getElementById('teacherSelect').value;
+
+            if (!teacherId) {
+                alert('Please select a teacher');
+                return;
+            }
+
+            const rules = getRules();
+            const customRates = [];
+
+            // Collect all custom rates from the table
+            rules.forEach(rule => {
+                const customRateInput = document.getElementById(`customRate_${rule.id}`);
+                const customRate = customRateInput.value;
+
+                if (customRate && parseInt(customRate) > 0) {
+                    const paymentBasis = rule.paymentBasis || 'hourly';
+                    customRates.push({
+                        ruleId: rule.id,
+                        ruleName: rule.name,
+                        systemRate: rule.baseRate,
+                        customRate: parseInt(customRate),
+                        paymentBasis: paymentBasis
+                    });
+                }
+            });
+
+            // Build success message
+            let message = `Teacher profile saved successfully!`;
+
+            if (customRates.length > 0) {
+                message += `\n\n${customRates.length} custom rate(s) set:`;
+                customRates.forEach(cr => {
+                    const systemRateFormatted = formatRate(cr.systemRate, cr.paymentBasis);
+                    const customRateFormatted = formatRate(cr.customRate, cr.paymentBasis);
+                    message += `\n• ${cr.ruleName}: ${customRateFormatted} (System: ${systemRateFormatted})`;
+                });
+            } else {
+                message += '\n\nNo custom rates set. Teacher will use system rates for all rules.';
+            }
+
+            alert(message);
+
+            // Reset form
+            document.getElementById('teacherSelect').value = '';
+            document.getElementById('payRulesCard').style.display = 'none';
+
+            goTo('dashboard');
+        }
+
+        function toggleView(view) {
+            const tableView = document.getElementById('tableView');
+            const calendarView = document.getElementById('calendarView');
+            const tableBtn = document.getElementById('tableViewBtn');
+            const calendarBtn = document.getElementById('calendarViewBtn');
+
+            if (view === 'table') {
+                tableView.style.display = 'block';
+                calendarView.style.display = 'none';
+                tableBtn.classList.add('active');
+                calendarBtn.classList.remove('active');
+            } else {
+                tableView.style.display = 'none';
+                calendarView.style.display = 'block';
+                tableBtn.classList.remove('active');
+                calendarBtn.classList.add('active');
+            }
+        }
+
+        // Initialize on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeRules();
+            loadRulesTable();
+            goTo('dashboard');
+            toggleView('calendar');
+        });
+    </script>
+</body>
+</html>
